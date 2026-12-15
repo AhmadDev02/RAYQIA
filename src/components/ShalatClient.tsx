@@ -11,7 +11,16 @@ interface ShalatClientProps {
   initialSchedule: ShalatSchedule | null;
   initialProvinsi: string;
   initialKabkota: string;
+  initialBulan: number;
+  initialTahun: number;
   initialError: string | null;
+}
+
+interface ClientClock {
+  day: number;
+  month: number;
+  year: number;
+  minutes: number;
 }
 
 const MONTH_NAMES = [
@@ -29,10 +38,11 @@ const MONTH_NAMES = [
   "Desember",
 ];
 
-function getNextPrayerKey(today: ShalatDay | undefined): string | null {
-  if (!today) return null;
-  const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+function getNextPrayerKey(
+  today: ShalatDay | undefined,
+  currentMinutes: number | null
+): string | null {
+  if (!today || currentMinutes === null) return null;
 
   const slots: { key: keyof ShalatDay; time: string }[] = [
     { key: "imsak", time: today.imsak },
@@ -60,14 +70,16 @@ export function ShalatClient({
   initialSchedule,
   initialProvinsi,
   initialKabkota,
+  initialBulan,
+  initialTahun,
   initialError,
 }: ShalatClientProps) {
-  const now = new Date();
   const [provinsi, setProvinsi] = useState(initialProvinsi);
   const [kabkota, setKabkota] = useState(initialKabkota);
   const [cities, setCities] = useState<string[]>(initialCities);
-  const [bulan, setBulan] = useState<number>(now.getMonth() + 1);
-  const [tahun, setTahun] = useState<number>(now.getFullYear());
+  const [bulan, setBulan] = useState<number>(initialBulan);
+  const [tahun, setTahun] = useState<number>(initialTahun);
+  const [clientClock, setClientClock] = useState<ClientClock | null>(null);
   const [schedule, setSchedule] = useState<ShalatSchedule | null>(
     initialSchedule
   );
@@ -111,8 +123,17 @@ export function ShalatClient({
     []
   );
 
-  // Muat lokasi tersimpan di browser jika ada
+  // Muat jam lokal browser & lokasi tersimpan tanpa mismatch hidrasi SSR
   useEffect(() => {
+    const localNow = new Date();
+    const localClock: ClientClock = {
+      day: localNow.getDate(),
+      month: localNow.getMonth() + 1,
+      year: localNow.getFullYear(),
+      minutes: localNow.getHours() * 60 + localNow.getMinutes(),
+    };
+    setClientClock(localClock);
+
     const saved = readLocalJson<{ provinsi: string; kabkota: string } | null>(
       STORAGE_KEYS.SHALAT_LOCATION,
       null
@@ -177,16 +198,23 @@ export function ShalatClient({
     loadSchedule(provinsi, kabkota, bulan, nextTahun);
   };
 
-  const todayDate = now.getDate();
+  const todayDate = clientClock?.day ?? null;
   const isCurrentMonth =
-    bulan === now.getMonth() + 1 && tahun === now.getFullYear();
+    clientClock !== null &&
+    bulan === clientClock.month &&
+    tahun === clientClock.year;
 
   const todayRow = useMemo(() => {
-    if (!schedule?.jadwal || !isCurrentMonth) return undefined;
+    if (!schedule?.jadwal || !isCurrentMonth || todayDate === null) {
+      return undefined;
+    }
     return schedule.jadwal.find((d) => d.tanggal === todayDate);
   }, [schedule, isCurrentMonth, todayDate]);
 
-  const nextPrayerKey = useMemo(() => getNextPrayerKey(todayRow), [todayRow]);
+  const nextPrayerKey = useMemo(
+    () => getNextPrayerKey(todayRow, clientClock?.minutes ?? null),
+    [todayRow, clientClock]
+  );
 
   const todayPrayers: { key: keyof ShalatDay; label: string; value: string }[] =
     todayRow
@@ -326,7 +354,7 @@ export function ShalatClient({
               color: "var(--text-primary)",
             }}
           >
-            {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(
+            {[initialTahun - 1, initialTahun, initialTahun + 1].map(
               (yr) => (
                 <option key={yr} value={yr}>
                   {yr}

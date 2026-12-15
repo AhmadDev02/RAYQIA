@@ -13,7 +13,20 @@ export const metadata: Metadata = {
     "Jadwal shalat 5 waktu dan imsakiyah bulanan untuk seluruh provinsi dan kabupaten/kota di Indonesia.",
 };
 
+function getJakartaMonthYear(): { bulan: number; tahun: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "numeric",
+  }).formatToParts(new Date());
+
+  const month = Number(parts.find((p) => p.type === "month")?.value || 1);
+  const year = Number(parts.find((p) => p.type === "year")?.value || 2026);
+  return { bulan: month, tahun: year };
+}
+
 export default async function JadwalShalatPage() {
+  const { bulan: initialBulan, tahun: initialTahun } = getJakartaMonthYear();
   let provinces: string[] = [];
   let initialCities: string[] = [];
   let initialSchedule: ShalatSchedule | null = null;
@@ -32,12 +45,11 @@ export default async function JadwalShalatPage() {
         if (!initialCities.includes(initialKabkota)) {
           initialKabkota = initialCities[0];
         }
-        const now = new Date();
         initialSchedule = await getShalatSchedule({
           provinsi: initialProvinsi,
           kabkota: initialKabkota,
-          bulan: now.getMonth() + 1,
-          tahun: now.getFullYear(),
+          bulan: initialBulan,
+          tahun: initialTahun,
         });
       }
     }
@@ -55,6 +67,8 @@ export default async function JadwalShalatPage() {
       initialSchedule={initialSchedule}
       initialProvinsi={initialProvinsi}
       initialKabkota={initialKabkota}
+      initialBulan={initialBulan}
+      initialTahun={initialTahun}
       initialError={initialError}
     />
   );
