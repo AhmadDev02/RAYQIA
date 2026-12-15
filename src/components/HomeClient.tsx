@@ -1,0 +1,448 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { POPULAR_SURAH_NUMBERS } from "@/lib/constants";
+import { getBookmarks, getLastRead } from "@/lib/storage";
+import type { BookmarkAyat, LastReadState, SuratSummary } from "@/lib/types";
+import {
+  BookOpenIcon,
+  BookmarkIcon,
+  ClockIcon,
+  HandsPrayIcon,
+  SearchIcon,
+} from "./Icons";
+
+interface HomeClientProps {
+  suratList: SuratSummary[];
+  fetchError: string | null;
+}
+
+type FilterMode = "semua" | "Mekah" | "Madinah" | "bookmark";
+
+export function HomeClient({ suratList, fetchError }: HomeClientProps) {
+  const [query, setQuery] = useState("");
+  const [filterMode, setFilterMode] = useState<FilterMode>("semua");
+  const [lastRead, setLastRead] = useState<LastReadState | null>(null);
+  const [bookmarks, setBookmarks] = useState<BookmarkAyat[]>([]);
+
+  useEffect(() => {
+    const syncStorage = () => {
+      setLastRead(getLastRead());
+      setBookmarks(getBookmarks());
+    };
+    syncStorage();
+    window.addEventListener("rayqia:storage", syncStorage);
+    return () => window.removeEventListener("rayqia:storage", syncStorage);
+  }, []);
+
+  const bookmarkedSuratSet = useMemo(() => {
+    return new Set(bookmarks.map((b) => b.suratNomor));
+  }, [bookmarks]);
+
+  const popularSurahs = useMemo(() => {
+    return POPULAR_SURAH_NUMBERS.map((num) =>
+      suratList.find((s) => s.nomor === num)
+    ).filter((s): s is SuratSummary => Boolean(s));
+  }, [suratList]);
+
+  const filteredSurat = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return suratList.filter((surat) => {
+      if (filterMode === "Mekah" && surat.tempatTurun !== "Mekah") return false;
+      if (filterMode === "Madinah" && surat.tempatTurun !== "Madinah")
+        return false;
+      if (
+        filterMode === "bookmark" &&
+        !bookmarkedSuratSet.has(surat.nomor)
+      ) {
+        return false;
+      }
+
+      if (!normalizedQuery) return true;
+      return (
+        surat.namaLatin.toLowerCase().includes(normalizedQuery) ||
+        surat.arti.toLowerCase().includes(normalizedQuery) ||
+        String(surat.nomor) === normalizedQuery
+      );
+    });
+  }, [suratList, query, filterMode, bookmarkedSuratSet]);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      {/* Hero Banner bernuansa Emerald & Pola Geometris Logo */}
+      <section
+        aria-label="Ringkasan bacaan Al-Quran"
+        className="bg-islamic-motif relative overflow-hidden rounded-2xl p-6 text-white sm:p-8 lg:p-10"
+        style={{
+          backgroundImage:
+            "linear-gradient(135deg, var(--bg-hero-start) 0%, var(--bg-hero-end) 100%)",
+        }}
+      >
+        <div className="bg-islamic-motif pointer-events-none absolute inset-0" />
+        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-center">
+          <div className="space-y-4">
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/images/logo.jpg"
+                alt="Mushaf RAYQIA"
+                width={64}
+                height={64}
+                fetchPriority="high"
+                className="h-14 w-14 rounded-2xl border border-amber-300/40 object-cover sm:h-16 sm:w-16"
+              />
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">
+                  Al-Quran Digital Indonesia
+                </h1>
+                <p className="mt-1 text-sm text-emerald-100 sm:text-base">
+                  Baca mushaf, pelajari tafsir ayat, dengarkan murottal 6 qari,
+                  dan cek jadwal shalat dalam satu tempat.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <Link
+                href="/doa"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/25"
+              >
+                <HandsPrayIcon className="h-4 w-4" />
+                <span>Doa Harian</span>
+              </Link>
+              <Link
+                href="/jadwal-shalat"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/25"
+              >
+                <ClockIcon className="h-4 w-4" />
+                <span>Jadwal Shalat</span>
+              </Link>
+              <Link
+                href="/cari"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/25"
+              >
+                <SearchIcon className="h-4 w-4" />
+                <span>Cari Makna Ayat</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Kartu Terakhir Dibaca */}
+          <div className="rounded-xl border border-amber-300/35 bg-emerald-950/65 p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+              Terakhir Dibaca
+            </p>
+            {lastRead ? (
+              <div className="mt-2 space-y-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div>
+                    <p className="text-xl font-bold text-white">
+                      QS. {lastRead.namaLatin}
+                    </p>
+                    <p className="text-sm text-emerald-100">
+                      Ayat {lastRead.ayatNomor}
+                    </p>
+                  </div>
+                  <p className="font-arabic text-2xl text-amber-300">
+                    {lastRead.namaArab}
+                  </p>
+                </div>
+                <Link
+                  href={`/surat/${lastRead.suratNomor}#ayat-${lastRead.ayatNomor}`}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#F4C453] px-4 py-2.5 text-sm font-bold text-emerald-950 transition-colors hover:bg-amber-300"
+                >
+                  <BookOpenIcon className="h-4 w-4" />
+                  <span>Lanjut Baca</span>
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-2 space-y-3">
+                <p className="text-lg font-bold text-white">
+                  Belum ada riwayat bacaan
+                </p>
+                <p className="text-sm text-emerald-100">
+                  Buka surat mana saja lalu tandai ayat untuk menyimpannya di
+                  sini.
+                </p>
+                <Link
+                  href="/surat/1"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#F4C453] px-4 py-2.5 text-sm font-bold text-emerald-950 transition-colors hover:bg-amber-300"
+                >
+                  <BookOpenIcon className="h-4 w-4" />
+                  <span>Mulai dari Al-Fatihah</span>
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Pintasan Surat Populer */}
+      {popularSurahs.length > 0 && (
+        <section aria-label="Surat yang sering dibaca" className="mt-7">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              className="text-base font-bold sm:text-lg"
+              style={{ color: "var(--text-primary)" }}
+            >
+              Surat Pilihan
+            </h2>
+          </div>
+          <div className="mt-3 flex gap-2.5 overflow-x-auto pb-2">
+            {popularSurahs.map((surat) => (
+              <Link
+                key={surat.nomor}
+                href={`/surat/${surat.nomor}`}
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors hover:border-emerald-700"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <span
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold text-white"
+                  style={{ backgroundColor: "var(--brand-primary)" }}
+                >
+                  {surat.nomor}
+                </span>
+                <span>{surat.namaLatin}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Bilah Pencarian & Filter Daftar Surat */}
+      <section aria-label="Daftar seluruh surat" className="mt-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2
+              className="text-xl font-bold sm:text-2xl"
+              style={{ color: "var(--text-primary)" }}
+            >
+              Daftar Surat
+            </h2>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+              {suratList.length > 0
+                ? `${filteredSurat.length} dari ${suratList.length} surat ditampilkan`
+                : "Memuat daftar surat"}
+            </p>
+          </div>
+
+          <div className="w-full sm:max-w-xs">
+            <label htmlFor="cari-surat" className="sr-only">
+              Cari nama surat, arti, atau nomor
+            </label>
+            <div className="relative">
+              <SearchIcon
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
+                style={{ color: "var(--text-secondary)" }}
+              />
+              <input
+                id="cari-surat"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Cari surat (mis. Yasin, 36)..."
+                className="min-h-[44px] w-full rounded-xl border py-2.5 pl-10 pr-3.5 text-sm"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-strong)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Filter daftar surat"
+          className="mt-4 flex flex-wrap gap-2"
+        >
+          {(
+            [
+              { id: "semua", label: "Semua Surat" },
+              { id: "Mekah", label: "Makkiyah" },
+              { id: "Madinah", label: "Madaniyah" },
+              {
+                id: "bookmark",
+                label: `Tersimpan (${bookmarkedSuratSet.size})`,
+              },
+            ] as { id: FilterMode; label: string }[]
+          ).map((tab) => {
+            const active = filterMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilterMode(tab.id)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors"
+                style={{
+                  backgroundColor: active
+                    ? "var(--brand-primary)"
+                    : "var(--bg-surface)",
+                  borderColor: active
+                    ? "var(--brand-primary)"
+                    : "var(--border-subtle)",
+                  color: active ? "#FFFFFF" : "var(--text-primary)",
+                }}
+              >
+                {tab.id === "bookmark" && (
+                  <BookmarkIcon filled={active} className="h-4 w-4" />
+                )}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Status Error */}
+        {fetchError && (
+          <div
+            role="alert"
+            className="mt-6 rounded-2xl border p-6 text-center"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              borderColor: "var(--border-strong)",
+            }}
+          >
+            <p
+              className="text-base font-bold"
+              style={{ color: "var(--text-primary)" }}
+            >
+              Data surat belum dapat dimuat
+            </p>
+            <p
+              className="mt-1 text-sm"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {fetchError}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-4 inline-flex min-h-[44px] items-center rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+              style={{ backgroundColor: "var(--brand-primary)" }}
+            >
+              Muat Ulang Halaman
+            </button>
+          </div>
+        )}
+
+        {/* Status Kosong */}
+        {!fetchError && filteredSurat.length === 0 && (
+          <div
+            className="mt-6 rounded-2xl border p-8 text-center"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <p
+              className="text-base font-bold"
+              style={{ color: "var(--text-primary)" }}
+            >
+              {filterMode === "bookmark"
+                ? "Belum ada ayat atau surat yang disimpan"
+                : "Surat tidak ditemukan"}
+            </p>
+            <p
+              className="mt-1 text-sm"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {filterMode === "bookmark"
+                ? "Buka salah satu surat lalu tekan tombol Simpan pada ayat untuk menambahkannya ke daftar ini."
+                : "Coba ubah kata kunci pencarian atau pilih filter Semua Surat."}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setFilterMode("semua");
+              }}
+              className="mt-4 inline-flex min-h-[44px] items-center rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+              style={{ backgroundColor: "var(--brand-primary)" }}
+            >
+              Tampilkan Semua Surat
+            </button>
+          </div>
+        )}
+
+        {/* Grid 1 / 2 / 3 Kolom */}
+        {!fetchError && filteredSurat.length > 0 && (
+          <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredSurat.map((surat) => {
+              const hasBookmark = bookmarkedSuratSet.has(surat.nomor);
+              return (
+                <Link
+                  key={surat.nomor}
+                  href={`/surat/${surat.nomor}`}
+                  className="group flex min-w-0 items-center justify-between gap-3 rounded-xl border p-4 transition-colors hover:border-emerald-700"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-sm font-bold"
+                      style={{
+                        backgroundColor: "var(--bg-surface-muted)",
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-primary)",
+                      }}
+                    >
+                      {surat.nomor}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p
+                          className="truncate text-base font-bold group-hover:underline"
+                          style={{ color: "var(--text-primary)" }}
+                        >
+                          {surat.namaLatin}
+                        </p>
+                        {hasBookmark && (
+                          <BookmarkIcon
+                            filled
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: "var(--text-accent)" }}
+                          />
+                        )}
+                      </div>
+                      <p
+                        className="truncate text-xs sm:text-sm"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        {surat.arti} ({surat.jumlahAyat} ayat)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right">
+                    <p
+                      className="font-arabic text-xl font-bold leading-relaxed"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {surat.nama}
+                    </p>
+                    <p
+                      className="text-[11px] font-medium"
+                      style={{ color: "var(--text-accent)" }}
+                    >
+                      {surat.tempatTurun}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

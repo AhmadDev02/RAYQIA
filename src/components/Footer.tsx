@@ -1,0 +1,66 @@
+import Link from "next/link";
+
+export function Footer() {
+  return (
+    <footer
+      className="mt-16 border-t pb-24 md:pb-10"
+      style={{
+        backgroundColor: "var(--bg-surface)",
+        borderColor: "var(--border-subtle)",
+      }}
+    >
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+        <div className="flex items-center gap-3">
+          <img
+            src="/images/logo.jpg"
+            alt="Logo RAYQIA"
+            width={36}
+            height={36}
+            className="h-9 w-9 rounded-lg object-cover border"
+            style={{ borderColor: "var(--border-subtle)" }}
+          />
+          <div>
+            <p
+              className="text-sm font-bold"
+              style={{ color: "var(--text-primary)" }}
+            >
+              RAYQIA Digital Al-Quran
+            </p>
+            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+              Sumber data Al-Quran, Tafsir, Doa, dan Jadwal Shalat dari{" "}
+              <a
+                href="https://equran.id/apidev/v2"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-medium"
+                style={{ color: "var(--text-accent)" }}
+              >
+                EQuran.id API v2
+              </a>
+              .
+            </p>
+          </div>
+        </div>
+
+        <nav
+          aria-label="Navigasi footer"
+          className="flex flex-wrap items-center gap-4 text-sm font-medium"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          <Link href="/" className="py-1 hover:underline">
+            Daftar Surat
+          </Link>
+          <Link href="/doa" className="py-1 hover:underline">
+            Doa Harian
+          </Link>
+          <Link href="/jadwal-shalat" className="py-1 hover:underline">
+            Jadwal Shalat
+          </Link>
+          <Link href="/cari" className="py-1 hover:underline">
+            Pencarian Ayat
+          </Link>
+        </nav>
+      </div>
+    </footer>
+  );
+}
