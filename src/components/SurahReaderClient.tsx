@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAudioPlayer } from "@/context/AudioContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { QARI_OPTIONS } from "@/lib/constants";
@@ -43,6 +43,7 @@ export function SurahReaderClient({
 
   const {
     currentTrack,
+    activeAyatNomor,
     isPlaying,
     playFullSurat,
     playAyatQueue,
@@ -62,27 +63,76 @@ export function SurahReaderClient({
   );
   const [flipTick, setFlipTick] = useState<number>(0);
 
+  const lastSyncedAyatRef = useRef<number | null>(null);
+  const currentPageRef = useRef<number>(1);
+
   const totalPages = Math.max(
     1,
     Math.ceil(surat.ayat.length / AYAT_PER_PAGE)
   );
 
   useEffect(() => {
+    currentPageRef.current = currentPage;
+  }, [currentPage]);
+
+  useEffect(() => {
     setBookmarks(getBookmarks());
   }, []);
 
-  // Buka lembaran yang sesuai jika URL memiliki hash #ayat-N
+  const jumpToAyat = useCallback(
+    (ayatNum: number) => {
+      if (ayatNum < 1 || ayatNum > surat.ayat.length) return;
+      if (readingMode === "mushaf") {
+        const targetPage = Math.ceil(ayatNum / AYAT_PER_PAGE);
+        if (targetPage !== currentPageRef.current) {
+          setFlipDirection(
+            targetPage > currentPageRef.current ? "next" : "prev"
+          );
+          setFlipTick((t) => t + 1);
+          setCurrentPage(targetPage);
+        }
+      }
+
+      window.setTimeout(() => {
+        const target = document.getElementById(`ayat-${ayatNum}`);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 120);
+    },
+    [readingMode, surat.ayat.length]
+  );
+
+  // Buka lembaran & gulir otomatis saat URL memiliki hash #ayat-N atau event lompat ayat
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const hash = window.location.hash;
-    if (hash.startsWith("#ayat-")) {
-      const ayatNum = Number(hash.replace("#ayat-", ""));
-      if (ayatNum >= 1 && ayatNum <= surat.ayat.length) {
-        const targetPage = Math.ceil(ayatNum / AYAT_PER_PAGE);
-        setCurrentPage(targetPage);
+
+    const syncFromHash = () => {
+      const hash = window.location.hash;
+      if (hash.startsWith("#ayat-")) {
+        const ayatNum = Number(hash.replace("#ayat-", ""));
+        if (ayatNum >= 1 && ayatNum <= surat.ayat.length) {
+          jumpToAyat(ayatNum);
+        }
       }
-    }
-  }, [surat.ayat.length]);
+    };
+
+    const handleCustomJump = (e: Event) => {
+      const detail = (e as CustomEvent<{ suratNomor: number; ayatNomor: number }>)
+        .detail;
+      if (detail && detail.suratNomor === surat.nomor) {
+        jumpToAyat(detail.ayatNomor);
+      }
+    };
+
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    window.addEventListener("rayqia:jump-ayat", handleCustomJump);
+    return () => {
+      window.removeEventListener("hashchange", syncFromHash);
+      window.removeEventListener("rayqia:jump-ayat", handleCustomJump);
+    };
+  }, [jumpToAyat, surat.ayat.length, surat.nomor]);
 
   const goToPage = useCallback(
     (nextPage: number, direction: "next" | "prev") => {
@@ -128,31 +178,22 @@ export function SurahReaderClient({
     goToPage,
   ]);
 
-  // Auto-pindah lembaran & scroll lembut ke ayat yang sedang diputar
+  // Auto-pindah lembaran & scroll ke ayat aktif saat audio berjalan atau kembali ke surat
   useEffect(() => {
     if (
-      currentTrack &&
-      currentTrack.suratNomor === surat.nomor &&
-      currentTrack.ayatNomor !== null
+      !currentTrack ||
+      currentTrack.suratNomor !== surat.nomor ||
+      activeAyatNomor === null
     ) {
-      const ayatNum = currentTrack.ayatNomor;
-      if (readingMode === "mushaf") {
-        const neededPage = Math.ceil(ayatNum / AYAT_PER_PAGE);
-        if (neededPage !== currentPage) {
-          setFlipDirection(neededPage > currentPage ? "next" : "prev");
-          setFlipTick((t) => t + 1);
-          setCurrentPage(neededPage);
-        }
-      }
-
-      window.setTimeout(() => {
-        const target = document.getElementById(`ayat-${ayatNum}`);
-        if (target) {
-          target.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      }, 80);
+      return;
     }
-  }, [currentTrack, surat.nomor, readingMode, currentPage]);
+
+    if (lastSyncedAyatRef.current === activeAyatNomor) {
+      return;
+    }
+    lastSyncedAyatRef.current = activeAyatNomor;
+    jumpToAyat(activeAyatNomor);
+  }, [currentTrack, activeAyatNomor, surat.nomor, jumpToAyat]);
 
   const visibleAyat = useMemo(() => {
     if (readingMode === "scroll") return surat.ayat;
@@ -613,7 +654,7 @@ export function SurahReaderClient({
               {visibleAyat.map((ayat) => {
                 const isActiveAudio =
                   currentTrack?.suratNomor === surat.nomor &&
-                  currentTrack.ayatNomor === ayat.nomorAyat;
+                  activeAyatNomor === ayat.nomorAyat;
                 const isBookmarked = bookmarkedAyatSet.has(ayat.nomorAyat);
                 const isTafsirOpen = activeTafsirAyat === ayat.nomorAyat;
 

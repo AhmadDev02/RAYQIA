@@ -59,6 +59,19 @@ export function StickyAudioPlayer() {
       ? `~Ayat ${activeAyatNomor}`
       : "Buka";
 
+  const handleJumpToActiveAyat = () => {
+    if (activeAyatNomor !== null) {
+      window.dispatchEvent(
+        new CustomEvent("rayqia:jump-ayat", {
+          detail: {
+            suratNomor: currentTrack.suratNomor,
+            ayatNomor: activeAyatNomor,
+          },
+        })
+      );
+    }
+  };
+
   return (
     <aside
       aria-label="Pemutar audio murottal"
@@ -72,6 +85,7 @@ export function StickyAudioPlayer() {
         <div className="flex min-w-0 items-center justify-between gap-2 md:max-w-xs">
           <Link
             href={targetHref}
+            onClick={handleJumpToActiveAyat}
             className="group min-w-0 flex-1 rounded-lg py-0.5"
           >
             <p
@@ -90,6 +104,7 @@ export function StickyAudioPlayer() {
 
           <Link
             href={targetHref}
+            onClick={handleJumpToActiveAyat}
             className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold md:hidden"
             style={{
               backgroundColor: "var(--bg-surface-muted)",
@@ -207,6 +222,7 @@ export function StickyAudioPlayer() {
         <div className="hidden items-center gap-2 md:flex">
           <Link
             href={targetHref}
+            onClick={handleJumpToActiveAyat}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors hover:border-emerald-700"
             style={{
               backgroundColor: "var(--bg-surface-muted)",
