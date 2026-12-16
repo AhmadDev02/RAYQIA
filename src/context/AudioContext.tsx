@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { QARI_TIMING_PROFILES } from "@/lib/constants";
 import { saveLastRead } from "@/lib/storage";
 import type { AudioMap, AyatItem } from "@/lib/types";
 import { usePreferences } from "./PreferencesContext";
@@ -370,25 +371,28 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     if (currentTrack.ayatNomor !== null) return currentTrack.ayatNomor;
     if (!currentTrack.jumlahAyat || duration <= 0) return 1;
 
-    // Kompensasi ringan (+0.45s) agar sorotan ayat & perpindahan halaman
-    // bergerak bersamaan dengan suara Qari, bukan tertinggal di belakang.
+    const profile = QARI_TIMING_PROFILES[qari] || QARI_TIMING_PROFILES["05"];
     const hasBismillahIntro =
       currentTrack.suratNomor !== 1 && currentTrack.suratNomor !== 9;
-    const introOffset = hasBismillahIntro && duration > 10 ? 1.8 : 0;
-    const effectiveProgress = Math.max(0, progress + 0.45 - introOffset);
+    const introOffset =
+      hasBismillahIntro && duration > 10 ? profile.introSec : 0;
+    const effectiveProgress = Math.max(
+      0,
+      progress + profile.lookaheadSec - introOffset
+    );
     const effectiveDuration = Math.max(1, duration - introOffset);
     const ratio = Math.min(1, effectiveProgress / effectiveDuration);
 
-    const weights = currentTrack.ayatWeights;
-    if (weights && weights.length === currentTrack.jumlahAyat) {
+    const charCounts = currentTrack.ayatWeights;
+    if (charCounts && charCounts.length === currentTrack.jumlahAyat) {
       let totalWeight = 0;
-      for (let i = 0; i < weights.length; i++) {
-        totalWeight += weights[i];
+      for (let i = 0; i < charCounts.length; i++) {
+        totalWeight += charCounts[i] + profile.breathWeight;
       }
       const targetWeight = ratio * totalWeight;
       let running = 0;
-      for (let i = 0; i < weights.length; i++) {
-        running += weights[i];
+      for (let i = 0; i < charCounts.length; i++) {
+        running += charCounts[i] + profile.breathWeight;
         if (targetWeight <= running) {
           return i + 1;
         }

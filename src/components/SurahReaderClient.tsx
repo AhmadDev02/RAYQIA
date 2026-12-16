@@ -361,7 +361,7 @@ export function SurahReaderClient({
                     namaArab: surat.nama,
                     jumlahAyat: surat.jumlahAyat,
                     ayatWeights: surat.ayat.map(
-                      (a) => a.teksArab.replace(/\s+/g, "").length + 4
+                      (a) => a.teksArab.replace(/\s+/g, "").length
                     ),
                     audioFull: surat.audioFull,
                   });
