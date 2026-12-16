@@ -27,7 +27,17 @@ export function Footer() {
               RAYQIA Digital Al-Quran
             </p>
             <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Sumber data Al-Quran, Tafsir, Doa, dan Jadwal Shalat dari{" "}
+              Dibuat oleh{" "}
+              <a
+                href="https://github.com/AhmadDev02"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold"
+                style={{ color: "var(--text-primary)" }}
+              >
+                Ahdev02
+              </a>{" "}
+              dengan referensi API dari{" "}
               <a
                 href="https://equran.id/apidev/v2"
                 target="_blank"
