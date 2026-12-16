@@ -9,12 +9,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { saveLastRead } from "@/lib/storage";
 import type { AudioMap, AyatItem } from "@/lib/types";
 import { usePreferences } from "./PreferencesContext";
 
 export interface AudioTrack {
   suratNomor: number;
   suratNama: string;
+  namaArab?: string;
+  jumlahAyat?: number;
   ayatNomor: number | null; // null berarti putar penuh 1 surat
   label: string;
   teksArab?: string;
@@ -23,6 +26,7 @@ export interface AudioTrack {
 
 interface AudioContextValue {
   currentTrack: AudioTrack | null;
+  activeAyatNomor: number | null;
   isPlaying: boolean;
   isLoading: boolean;
   repeatCurrent: boolean;
@@ -32,11 +36,14 @@ interface AudioContextValue {
   playFullSurat: (params: {
     suratNomor: number;
     suratNama: string;
+    namaArab?: string;
+    jumlahAyat?: number;
     audioFull: AudioMap;
   }) => void;
   playAyatQueue: (params: {
     suratNomor: number;
     suratNama: string;
+    namaArab?: string;
     ayatList: AyatItem[];
     startAyatNomor: number;
   }) => void;
@@ -59,6 +66,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const qariRef = useRef(qari);
   const pendingSeekRef = useRef<number | null>(null);
   const pendingResumeRef = useRef<boolean>(false);
+  const lastSavedAyatRef = useRef<string | null>(null);
 
   const [currentTrack, setCurrentTrack] = useState<AudioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -92,6 +100,16 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setErrorMessage(null);
     setIsLoading(true);
     setCurrentTrack(track);
+    if (track.ayatNomor !== null) {
+      saveLastRead({
+        suratNomor: track.suratNomor,
+        namaLatin: track.suratNama,
+        namaArab: track.namaArab || "",
+        ayatNomor: track.ayatNomor,
+        updatedAt: new Date().toISOString(),
+      });
+      lastSavedAyatRef.current = `${track.suratNomor}:${track.ayatNomor}`;
+    }
     audio.src = src;
     audio.load();
     audio
@@ -211,15 +229,21 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     ({
       suratNomor,
       suratNama,
+      namaArab,
+      jumlahAyat,
       audioFull,
     }: {
       suratNomor: number;
       suratNama: string;
+      namaArab?: string;
+      jumlahAyat?: number;
       audioFull: AudioMap;
     }) => {
       const track: AudioTrack = {
         suratNomor,
         suratNama,
+        namaArab,
+        jumlahAyat,
         ayatNomor: null,
         label: `QS. ${suratNama} (Surat Penuh)`,
         audioMap: audioFull,
@@ -235,17 +259,21 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     ({
       suratNomor,
       suratNama,
+      namaArab,
       ayatList,
       startAyatNomor,
     }: {
       suratNomor: number;
       suratNama: string;
+      namaArab?: string;
       ayatList: AyatItem[];
       startAyatNomor: number;
     }) => {
       const tracks: AudioTrack[] = ayatList.map((ayat) => ({
         suratNomor,
         suratNama,
+        namaArab,
+        jumlahAyat: ayatList.length,
         ayatNomor: ayat.nomorAyat,
         label: `QS. ${suratNama} : Ayat ${ayat.nomorAyat}`,
         teksArab: ayat.teksArab,
@@ -319,10 +347,43 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setErrorMessage(null);
   }, []);
 
+  const activeAyatNomor =
+    currentTrack === null
+      ? null
+      : currentTrack.ayatNomor !== null
+      ? currentTrack.ayatNomor
+      : currentTrack.jumlahAyat && duration > 0
+      ? Math.min(
+          currentTrack.jumlahAyat,
+          Math.max(
+            1,
+            Math.ceil((progress / duration) * currentTrack.jumlahAyat)
+          )
+        )
+      : 1;
+
+  // Sinkronkan estimasi ayat saat memutar surat penuh ke riwayat Terakhir Dibaca
+  useEffect(() => {
+    if (!currentTrack || currentTrack.ayatNomor !== null || activeAyatNomor === null) {
+      return;
+    }
+    const key = `${currentTrack.suratNomor}:${activeAyatNomor}`;
+    if (lastSavedAyatRef.current === key) return;
+    lastSavedAyatRef.current = key;
+    saveLastRead({
+      suratNomor: currentTrack.suratNomor,
+      namaLatin: currentTrack.suratNama,
+      namaArab: currentTrack.namaArab || "",
+      ayatNomor: activeAyatNomor,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [currentTrack, activeAyatNomor]);
+
   return (
     <AudioContext.Provider
       value={{
         currentTrack,
+        activeAyatNomor,
         isPlaying,
         isLoading,
         repeatCurrent,

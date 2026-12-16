@@ -24,6 +24,7 @@ function formatTime(seconds: number): string {
 export function StickyAudioPlayer() {
   const {
     currentTrack,
+    activeAyatNomor,
     isPlaying,
     isLoading,
     repeatCurrent,
@@ -47,9 +48,16 @@ export function StickyAudioPlayer() {
     "Misyari Rasyid Al-Afasi";
 
   const targetHref =
-    currentTrack.ayatNomor !== null
-      ? `/surat/${currentTrack.suratNomor}#ayat-${currentTrack.ayatNomor}`
+    activeAyatNomor !== null
+      ? `/surat/${currentTrack.suratNomor}#ayat-${activeAyatNomor}`
       : `/surat/${currentTrack.suratNomor}`;
+
+  const ayatBadgeText =
+    currentTrack.ayatNomor !== null
+      ? `Ayat ${currentTrack.ayatNomor}`
+      : activeAyatNomor !== null
+      ? `~Ayat ${activeAyatNomor}`
+      : "Buka";
 
   return (
     <aside
@@ -90,11 +98,7 @@ export function StickyAudioPlayer() {
             }}
           >
             <BookOpenIcon className="h-3.5 w-3.5" />
-            <span>
-              {currentTrack.ayatNomor !== null
-                ? `Ayat ${currentTrack.ayatNomor}`
-                : "Buka"}
-            </span>
+            <span>{ayatBadgeText}</span>
           </Link>
 
           <button
@@ -214,6 +218,8 @@ export function StickyAudioPlayer() {
             <span>
               {currentTrack.ayatNomor !== null
                 ? `Lihat Ayat ${currentTrack.ayatNomor}`
+                : activeAyatNomor !== null
+                ? `Lihat ~Ayat ${activeAyatNomor}`
                 : "Buka Surat"}
             </span>
           </Link>

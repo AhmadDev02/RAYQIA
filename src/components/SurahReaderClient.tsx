@@ -312,6 +312,8 @@ export function SurahReaderClient({
                   playFullSurat({
                     suratNomor: surat.nomor,
                     suratNama: surat.namaLatin,
+                    namaArab: surat.nama,
+                    jumlahAyat: surat.jumlahAyat,
                     audioFull: surat.audioFull,
                   });
                 }
@@ -658,6 +660,7 @@ export function SurahReaderClient({
                               playAyatQueue({
                                 suratNomor: surat.nomor,
                                 suratNama: surat.namaLatin,
+                                namaArab: surat.nama,
                                 ayatList: surat.ayat,
                                 startAyatNomor: ayat.nomorAyat,
                               });
