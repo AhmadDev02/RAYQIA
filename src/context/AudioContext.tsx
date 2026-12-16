@@ -17,6 +17,7 @@ export interface AudioTrack {
   suratNama: string;
   ayatNomor: number | null; // null berarti putar penuh 1 surat
   label: string;
+  teksArab?: string;
   audioMap: AudioMap;
 }
 
@@ -247,6 +248,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         suratNama,
         ayatNomor: ayat.nomorAyat,
         label: `QS. ${suratNama} : Ayat ${ayat.nomorAyat}`,
+        teksArab: ayat.teksArab,
         audioMap: ayat.audio,
       }));
       const startIndex = Math.max(

@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useAudioPlayer } from "@/context/AudioContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { QARI_OPTIONS } from "@/lib/constants";
 import {
+  BookOpenIcon,
   CloseIcon,
   PauseIcon,
   PlayIcon,
@@ -44,6 +46,11 @@ export function StickyAudioPlayer() {
     QARI_OPTIONS.find((item) => item.id === qari)?.name ??
     "Misyari Rasyid Al-Afasi";
 
+  const targetHref =
+    currentTrack.ayatNomor !== null
+      ? `/surat/${currentTrack.suratNomor}#ayat-${currentTrack.ayatNomor}`
+      : `/surat/${currentTrack.suratNomor}`;
+
   return (
     <aside
       aria-label="Pemutar audio murottal"
@@ -54,10 +61,13 @@ export function StickyAudioPlayer() {
       }}
     >
       <div className="mx-auto flex max-w-7xl flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex min-w-0 items-center justify-between gap-2 md:max-w-xs">
+          <Link
+            href={targetHref}
+            className="group min-w-0 flex-1 rounded-lg py-0.5"
+          >
             <p
-              className="truncate text-sm font-bold"
+              className="truncate text-sm font-bold group-hover:underline"
               style={{ color: "var(--text-primary)" }}
             >
               {currentTrack.label}
@@ -68,13 +78,30 @@ export function StickyAudioPlayer() {
             >
               {errorMessage ? errorMessage : `Qari: ${qariName}`}
             </p>
-          </div>
+          </Link>
+
+          <Link
+            href={targetHref}
+            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold md:hidden"
+            style={{
+              backgroundColor: "var(--bg-surface-muted)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-accent)",
+            }}
+          >
+            <BookOpenIcon className="h-3.5 w-3.5" />
+            <span>
+              {currentTrack.ayatNomor !== null
+                ? `Ayat ${currentTrack.ayatNomor}`
+                : "Buka"}
+            </span>
+          </Link>
 
           <button
             type="button"
             onClick={stopAudio}
             aria-label="Tutup pemutar audio"
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg md:hidden"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg md:hidden"
             style={{ color: "var(--text-secondary)" }}
           >
             <CloseIcon className="h-5 w-5" />
@@ -174,6 +201,23 @@ export function StickyAudioPlayer() {
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
+          <Link
+            href={targetHref}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors hover:border-emerald-700"
+            style={{
+              backgroundColor: "var(--bg-surface-muted)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-accent)",
+            }}
+          >
+            <BookOpenIcon className="h-4 w-4" />
+            <span>
+              {currentTrack.ayatNomor !== null
+                ? `Lihat Ayat ${currentTrack.ayatNomor}`
+                : "Buka Surat"}
+            </span>
+          </Link>
+
           <label htmlFor="player-qari-select" className="sr-only">
             Pilih Qari Murottal
           </label>

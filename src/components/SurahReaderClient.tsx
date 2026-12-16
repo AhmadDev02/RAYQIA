@@ -44,7 +44,6 @@ export function SurahReaderClient({
   const {
     currentTrack,
     isPlaying,
-    playFullSurat,
     playAyatQueue,
     togglePlayPause,
   } = useAudioPlayer();
@@ -176,10 +175,8 @@ export function SurahReaderClient({
     );
   }, [bookmarks, surat.nomor]);
 
-  const isPlayingFullSurat =
-    currentTrack?.suratNomor === surat.nomor &&
-    currentTrack.ayatNomor === null &&
-    isPlaying;
+  const isPlayingCurrentSurat =
+    currentTrack?.suratNomor === surat.nomor && isPlaying;
 
   const handleToggleBookmark = (ayatNomor: number) => {
     const ayat = surat.ayat.find((a) => a.nomorAyat === ayatNomor);
@@ -303,22 +300,20 @@ export function SurahReaderClient({
             <button
               type="button"
               onClick={() => {
-                if (
-                  currentTrack?.suratNomor === surat.nomor &&
-                  currentTrack.ayatNomor === null
-                ) {
+                if (currentTrack?.suratNomor === surat.nomor) {
                   togglePlayPause();
                 } else {
-                  playFullSurat({
+                  playAyatQueue({
                     suratNomor: surat.nomor,
                     suratNama: surat.namaLatin,
-                    audioFull: surat.audioFull,
+                    ayatList: surat.ayat,
+                    startAyatNomor: 1,
                   });
                 }
               }}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#F4C453] px-5 py-2.5 text-sm font-bold text-emerald-950 transition-transform hover:bg-amber-300 active:scale-[0.98]"
             >
-              {isPlayingFullSurat ? (
+              {isPlayingCurrentSurat ? (
                 <>
                   <PauseIcon className="h-4 w-4" />
                   <span>Jeda Murottal Surat</span>
