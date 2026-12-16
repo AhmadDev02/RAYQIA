@@ -185,3 +185,21 @@ export function RepeatIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function CompassIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <polygon points="15.5,8.5 13.4,13.4 8.5,15.5 10.6,10.6" />
+    </svg>
+  );
+}
+
+export function PagesIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M4 5.5C7 4.5 9.8 5 12 6.8C14.2 5 17 4.5 20 5.5V18.5C17 17.5 14.2 18 12 19.8C9.8 18 7 17.5 4 18.5V5.5Z" />
+      <path d="M12 6.8V19.8" />
+    </svg>
+  );
+}

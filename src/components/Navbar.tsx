@@ -7,6 +7,7 @@ import type { ReadingTheme } from "@/lib/types";
 import {
   BookOpenIcon,
   ClockIcon,
+  CompassIcon,
   HandsPrayIcon,
   MoonIcon,
   SearchIcon,
@@ -17,8 +18,9 @@ import {
 const NAV_ITEMS = [
   { href: "/", label: "Al-Quran", icon: BookOpenIcon },
   { href: "/doa", label: "Doa", icon: HandsPrayIcon },
-  { href: "/jadwal-shalat", label: "Jadwal Shalat", icon: ClockIcon },
-  { href: "/cari", label: "Cari Ayat", icon: SearchIcon },
+  { href: "/jadwal-shalat", label: "Shalat", icon: ClockIcon },
+  { href: "/kiblat", label: "Kiblat", icon: CompassIcon },
+  { href: "/cari", label: "Cari", icon: SearchIcon },
 ];
 
 const THEME_OPTIONS: {
@@ -156,7 +158,7 @@ export function Navbar() {
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (

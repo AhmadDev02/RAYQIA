@@ -56,6 +56,9 @@ export function Footer() {
           <Link href="/jadwal-shalat" className="py-1 hover:underline">
             Jadwal Shalat
           </Link>
+          <Link href="/kiblat" className="py-1 hover:underline">
+            Arah Kiblat
+          </Link>
           <Link href="/cari" className="py-1 hover:underline">
             Pencarian Ayat
           </Link>

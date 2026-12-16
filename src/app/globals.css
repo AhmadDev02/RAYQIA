@@ -18,6 +18,7 @@
   --highlight-bg: #fef9ec;
   --highlight-border: #d97706;
   --focus-ring: #065f46;
+  --mushaf-spine: rgba(6, 95, 70, 0.08);
 }
 
 [data-theme="sepia"] {
@@ -37,6 +38,7 @@
   --highlight-bg: #f6ead4;
   --highlight-border: #b45309;
   --focus-ring: #065f46;
+  --mushaf-spine: rgba(146, 64, 14, 0.09);
 }
 
 [data-theme="dark"] {
@@ -56,6 +58,7 @@
   --highlight-bg: #1d2a1f;
   --highlight-border: #f4c453;
   --focus-ring: #f4c453;
+  --mushaf-spine: rgba(244, 196, 83, 0.07);
 }
 
 @layer base {
@@ -108,6 +111,78 @@
 .bg-islamic-motif {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1.2'%3E%3Cpolygon points='48,6 60,36 90,48 60,60 48,90 36,60 6,48 36,36'/%3E%3Crect x='22' y='22' width='52' height='52' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='14'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 96px 96px;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pageFlipNext {
+  0% {
+    opacity: 0.35;
+    transform: perspective(1400px) rotateY(-18deg) scale(0.985);
+    transform-origin: left center;
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateY(0deg) scale(1);
+    transform-origin: left center;
+  }
+}
+
+@keyframes pageFlipPrev {
+  0% {
+    opacity: 0.35;
+    transform: perspective(1400px) rotateY(18deg) scale(0.985);
+    transform-origin: right center;
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateY(0deg) scale(1);
+    transform-origin: right center;
+  }
+}
+
+@keyframes gentleSparkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-page-next {
+  animation: pageFlipNext 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-page-prev {
+  animation: pageFlipPrev 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sparkle {
+  animation: gentleSparkle 3.4s ease-in-out infinite;
+}
+
+.mushaf-book-frame {
+  box-shadow:
+    inset 0 0 0 1px var(--border-subtle),
+    inset 14px 0 24px -18px var(--mushaf-spine),
+    inset -14px 0 24px -18px var(--mushaf-spine);
 }
 
 @media (prefers-reduced-motion: reduce) {

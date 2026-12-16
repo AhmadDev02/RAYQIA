@@ -1,23 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAudioPlayer } from "@/context/AudioContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { QARI_OPTIONS } from "@/lib/constants";
 import { stripHtml } from "@/lib/equran";
 import { getBookmarks, saveLastRead, toggleBookmark } from "@/lib/storage";
-import type {
-  BookmarkAyat,
-  SuratDetail,
-  TafsirItem,
-} from "@/lib/types";
+import type { BookmarkAyat, SuratDetail, TafsirItem } from "@/lib/types";
 import {
   BookOpenIcon,
   BookmarkIcon,
   CheckIcon,
   CloseIcon,
   CopyIcon,
+  PagesIcon,
   PauseIcon,
   PlayIcon,
 } from "./Icons";
@@ -26,6 +23,8 @@ interface SurahReaderClientProps {
   surat: SuratDetail;
   tafsirList: TafsirItem[];
 }
+
+const AYAT_PER_PAGE = 5;
 
 export function SurahReaderClient({
   surat,
@@ -56,35 +55,110 @@ export function SurahReaderClient({
     null
   );
   const [activeTafsirAyat, setActiveTafsirAyat] = useState<number | null>(null);
+  const [readingMode, setReadingMode] = useState<"mushaf" | "scroll">("mushaf");
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [flipDirection, setFlipDirection] = useState<"next" | "prev" | null>(
+    null
+  );
+  const [flipTick, setFlipTick] = useState<number>(0);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(surat.ayat.length / AYAT_PER_PAGE)
+  );
 
   useEffect(() => {
     setBookmarks(getBookmarks());
   }, []);
 
-  // Tutup panel/modal tafsir dengan tombol Escape
+  // Buka lembaran yang sesuai jika URL memiliki hash #ayat-N
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash;
+    if (hash.startsWith("#ayat-")) {
+      const ayatNum = Number(hash.replace("#ayat-", ""));
+      if (ayatNum >= 1 && ayatNum <= surat.ayat.length) {
+        const targetPage = Math.ceil(ayatNum / AYAT_PER_PAGE);
+        setCurrentPage(targetPage);
+      }
+    }
+  }, [surat.ayat.length]);
+
+  const goToPage = useCallback(
+    (nextPage: number, direction: "next" | "prev") => {
+      const clamped = Math.min(totalPages, Math.max(1, nextPage));
+      if (clamped === currentPage) return;
+      setFlipDirection(direction);
+      setFlipTick((t) => t + 1);
+      setCurrentPage(clamped);
+
+      const frame = document.getElementById("mushaf-reader-frame");
+      if (frame) {
+        frame.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    },
+    [currentPage, totalPages]
+  );
+
+  // Tutup panel tafsir dengan Escape & navigasi halaman dengan panah kiri/kanan
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && activeTafsirAyat !== null) {
         setActiveTafsirAyat(null);
+        return;
+      }
+
+      if (readingMode !== "mushaf" || activeTafsirAyat !== null) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+
+      if (e.key === "ArrowRight" && currentPage < totalPages) {
+        goToPage(currentPage + 1, "next");
+      } else if (e.key === "ArrowLeft" && currentPage > 1) {
+        goToPage(currentPage - 1, "prev");
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeTafsirAyat]);
+  }, [
+    activeTafsirAyat,
+    readingMode,
+    currentPage,
+    totalPages,
+    goToPage,
+  ]);
 
-  // Auto-scroll lembut ke ayat yang sedang diputar
+  // Auto-pindah lembaran & scroll lembut ke ayat yang sedang diputar
   useEffect(() => {
     if (
       currentTrack &&
       currentTrack.suratNomor === surat.nomor &&
       currentTrack.ayatNomor !== null
     ) {
-      const target = document.getElementById(`ayat-${currentTrack.ayatNomor}`);
-      if (target) {
-        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      const ayatNum = currentTrack.ayatNomor;
+      if (readingMode === "mushaf") {
+        const neededPage = Math.ceil(ayatNum / AYAT_PER_PAGE);
+        if (neededPage !== currentPage) {
+          setFlipDirection(neededPage > currentPage ? "next" : "prev");
+          setFlipTick((t) => t + 1);
+          setCurrentPage(neededPage);
+        }
       }
+
+      window.setTimeout(() => {
+        const target = document.getElementById(`ayat-${ayatNum}`);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 80);
     }
-  }, [currentTrack, surat.nomor]);
+  }, [currentTrack, surat.nomor, readingMode, currentPage]);
+
+  const visibleAyat = useMemo(() => {
+    if (readingMode === "scroll") return surat.ayat;
+    const start = (currentPage - 1) * AYAT_PER_PAGE;
+    return surat.ayat.slice(start, start + AYAT_PER_PAGE);
+  }, [readingMode, surat.ayat, currentPage]);
 
   const tafsirMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -148,19 +222,39 @@ export function SurahReaderClient({
   };
 
   const handleJumpAyat = (ayatNomor: number) => {
-    const target = document.getElementById(`ayat-${ayatNomor}`);
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (readingMode === "mushaf") {
+      const targetPage = Math.ceil(ayatNomor / AYAT_PER_PAGE);
+      if (targetPage !== currentPage) {
+        setFlipDirection(targetPage > currentPage ? "next" : "prev");
+        setFlipTick((t) => t + 1);
+        setCurrentPage(targetPage);
+      }
     }
+    window.setTimeout(() => {
+      const target = document.getElementById(`ayat-${ayatNomor}`);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 80);
   };
 
   const activeTafsirText =
     activeTafsirAyat !== null ? tafsirMap.get(activeTafsirAyat) ?? "" : "";
 
+  const flipClass =
+    readingMode === "mushaf" && flipDirection === "next"
+      ? "animate-page-next"
+      : readingMode === "mushaf" && flipDirection === "prev"
+      ? "animate-page-prev"
+      : "";
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       {/* Breadcrumb kembali ke daftar surat */}
-      <nav aria-label="Navigasi surat" className="mb-4 flex items-center gap-2 text-sm">
+      <nav
+        aria-label="Navigasi surat"
+        className="mb-4 flex items-center gap-2 text-sm"
+      >
         <Link
           href="/"
           className="inline-flex min-h-[44px] items-center font-semibold underline-offset-4 hover:underline"
@@ -176,7 +270,7 @@ export function SurahReaderClient({
 
       {/* Header Surat */}
       <section
-        className="relative overflow-hidden rounded-2xl p-6 text-white sm:p-8"
+        className="animate-fade-up relative overflow-hidden rounded-2xl p-6 text-white sm:p-8"
         style={{
           backgroundImage:
             "linear-gradient(135deg, var(--bg-hero-start) 0%, var(--bg-hero-end) 100%)",
@@ -186,7 +280,8 @@ export function SurahReaderClient({
         <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1.5">
             <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
-              Surat ke-{surat.nomor} · {surat.tempatTurun} · {surat.jumlahAyat} Ayat
+              Surat ke-{surat.nomor} · {surat.tempatTurun} · {surat.jumlahAyat}{" "}
+              Ayat
             </p>
             <h1 className="text-2xl font-bold text-white sm:text-3xl">
               {surat.namaLatin} ({surat.arti})
@@ -208,7 +303,10 @@ export function SurahReaderClient({
             <button
               type="button"
               onClick={() => {
-                if (currentTrack?.suratNomor === surat.nomor && currentTrack.ayatNomor === null) {
+                if (
+                  currentTrack?.suratNomor === surat.nomor &&
+                  currentTrack.ayatNomor === null
+                ) {
                   togglePlayPause();
                 } else {
                   playFullSurat({
@@ -218,7 +316,7 @@ export function SurahReaderClient({
                   });
                 }
               }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#F4C453] px-5 py-2.5 text-sm font-bold text-emerald-950 transition-colors hover:bg-amber-300"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#F4C453] px-5 py-2.5 text-sm font-bold text-emerald-950 transition-transform hover:bg-amber-300 active:scale-[0.98]"
             >
               {isPlayingFullSurat ? (
                 <>
@@ -246,6 +344,55 @@ export function SurahReaderClient({
         }}
       >
         <div className="flex flex-wrap items-center gap-2">
+          {/* Mode Tampilan: Lembaran Mushaf vs Gulir */}
+          <div
+            role="group"
+            aria-label="Mode tampilan baca"
+            className="flex items-center rounded-lg border p-0.5"
+            style={{
+              backgroundColor: "var(--bg-surface-muted)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <button
+              type="button"
+              aria-pressed={readingMode === "mushaf"}
+              onClick={() => setReadingMode("mushaf")}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor:
+                  readingMode === "mushaf"
+                    ? "var(--brand-primary)"
+                    : "transparent",
+                color:
+                  readingMode === "mushaf"
+                    ? "#FFFFFF"
+                    : "var(--text-primary)",
+              }}
+            >
+              <PagesIcon className="h-3.5 w-3.5" />
+              <span>Lembaran</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={readingMode === "scroll"}
+              onClick={() => setReadingMode("scroll")}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor:
+                  readingMode === "scroll"
+                    ? "var(--brand-primary)"
+                    : "transparent",
+                color:
+                  readingMode === "scroll"
+                    ? "#FFFFFF"
+                    : "var(--text-primary)",
+              }}
+            >
+              <span>Gulir</span>
+            </button>
+          </div>
+
           <div className="flex items-center gap-1.5">
             <label
               htmlFor="jump-ayat"
@@ -383,247 +530,337 @@ export function SurahReaderClient({
 
       {/* Area Baca + Split Panel Tafsir pada Desktop */}
       <div
-        className={`mt-6 grid gap-6 ${
+        id="mushaf-reader-frame"
+        className={`mt-6 grid gap-6 scroll-mt-20 ${
           activeTafsirAyat !== null
             ? "lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start"
             : "mx-auto max-w-4xl"
         }`}
       >
         <div className="min-w-0 space-y-4">
-          {/* Bismillah untuk selain Al-Fatihah (1) dan At-Taubah (9) */}
-          {surat.nomor !== 1 && surat.nomor !== 9 && (
-            <div
-              className="rounded-xl border px-4 py-5 text-center"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <p
-                className="font-arabic text-2xl leading-loose sm:text-3xl"
-                style={{ color: "var(--text-primary)" }}
+          {/* Bingkai Mushaf dengan Animasi Buka Lembaran */}
+          <div
+            key={`${readingMode}-${currentPage}-${flipTick}`}
+            className={`${
+              readingMode === "mushaf"
+                ? `mushaf-book-frame rounded-2xl border p-4 sm:p-6 ${flipClass}`
+                : "space-y-4"
+            }`}
+            style={
+              readingMode === "mushaf"
+                ? {
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-strong)",
+                  }
+                : undefined
+            }
+          >
+            {readingMode === "mushaf" && (
+              <div
+                className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3"
+                style={{ borderColor: "var(--border-subtle)" }}
               >
-                بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
-              </p>
-              {showTranslation && (
-                <p
-                  className="mt-1 text-xs sm:text-sm"
-                  style={{ color: "var(--text-secondary)" }}
+                <span
+                  className="text-xs font-bold uppercase tracking-wider"
+                  style={{ color: "var(--text-accent)" }}
                 >
-                  Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Daftar Ayat */}
-          {surat.ayat.map((ayat) => {
-            const isActiveAudio =
-              currentTrack?.suratNomor === surat.nomor &&
-              currentTrack.ayatNomor === ayat.nomorAyat;
-            const isBookmarked = bookmarkedAyatSet.has(ayat.nomorAyat);
-            const isTafsirOpen = activeTafsirAyat === ayat.nomorAyat;
-
-            return (
-              <article
-                key={ayat.nomorAyat}
-                id={`ayat-${ayat.nomorAyat}`}
-                className="scroll-mt-24 rounded-xl border p-4 transition-colors sm:p-6"
-                style={{
-                  backgroundColor: isActiveAudio
-                    ? "var(--highlight-bg)"
-                    : "var(--bg-surface)",
-                  borderColor: isActiveAudio
-                    ? "var(--highlight-border)"
-                    : "var(--border-subtle)",
-                }}
-              >
-                {/* Baris atas: Nomor ayat + Aksi cepat */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style={{ borderColor: "var(--border-subtle)" }}>
-                  <span
-                    className="inline-flex h-9 min-w-[36px] items-center justify-center rounded-lg px-2.5 text-sm font-bold"
-                    style={{
-                      backgroundColor: isActiveAudio
-                        ? "var(--highlight-border)"
-                        : "var(--bg-surface-muted)",
-                      color: isActiveAudio
-                        ? "#FFFFFF"
-                        : "var(--text-accent)",
-                    }}
-                  >
-                    {surat.nomor}:{ayat.nomorAyat}
-                  </span>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isActiveAudio) {
-                          togglePlayPause();
-                        } else {
-                          playAyatQueue({
-                            suratNomor: surat.nomor,
-                            suratNama: surat.namaLatin,
-                            ayatList: surat.ayat,
-                            startAyatNomor: ayat.nomorAyat,
-                          });
-                        }
-                      }}
-                      aria-label={
-                        isActiveAudio && isPlaying
-                          ? `Jeda ayat ${ayat.nomorAyat}`
-                          : `Putar ayat ${ayat.nomorAyat}`
-                      }
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
-                      style={{
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
-                      }}
-                    >
-                      {isActiveAudio && isPlaying ? (
-                        <PauseIcon className="h-3.5 w-3.5" />
-                      ) : (
-                        <PlayIcon className="h-3.5 w-3.5" />
-                      )}
-                      <span>{isActiveAudio && isPlaying ? "Jeda" : "Putar"}</span>
-                    </button>
-
-                    {tafsirMap.has(ayat.nomorAyat) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveTafsirAyat(
-                            isTafsirOpen ? null : ayat.nomorAyat
-                          )
-                        }
-                        aria-expanded={isTafsirOpen}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
-                        style={{
-                          backgroundColor: isTafsirOpen
-                            ? "var(--brand-primary)"
-                            : "transparent",
-                          borderColor: isTafsirOpen
-                            ? "var(--brand-primary)"
-                            : "var(--border-subtle)",
-                          color: isTafsirOpen
-                            ? "#FFFFFF"
-                            : "var(--text-primary)",
-                        }}
-                      >
-                        <BookOpenIcon className="h-3.5 w-3.5" />
-                        <span>Tafsir</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleBookmark(ayat.nomorAyat)}
-                      aria-pressed={isBookmarked}
-                      aria-label={
-                        isBookmarked
-                          ? `Hapus simpan ayat ${ayat.nomorAyat}`
-                          : `Simpan ayat ${ayat.nomorAyat}`
-                      }
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
-                      style={{
-                        borderColor: isBookmarked
-                          ? "var(--highlight-border)"
-                          : "var(--border-subtle)",
-                        color: isBookmarked
-                          ? "var(--text-accent)"
-                          : "var(--text-primary)",
-                      }}
-                    >
-                      <BookmarkIcon
-                        filled={isBookmarked}
-                        className="h-3.5 w-3.5"
-                      />
-                      <span className="hidden sm:inline">
-                        {isBookmarked ? "Tersimpan" : "Simpan"}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleMarkLastRead(ayat.nomorAyat)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
-                      style={{
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
-                      }}
-                    >
-                      {savedLastReadAyat === ayat.nomorAyat ? (
-                        <>
-                          <CheckIcon className="h-3.5 w-3.5 text-emerald-600" />
-                          <span>Ditandai</span>
-                        </>
-                      ) : (
-                        <span>Tandai Baca</span>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleCopyAyat(ayat.nomorAyat)}
-                      aria-label={`Salin ayat ${ayat.nomorAyat}`}
-                      className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition-colors"
-                      style={{
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
-                      }}
-                    >
-                      {copiedAyat === ayat.nomorAyat ? (
-                        <CheckIcon className="h-4 w-4 text-emerald-600" />
-                      ) : (
-                        <CopyIcon className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Teks Arab */}
-                <p
-                  className="font-arabic mt-5 text-right leading-[2.25]"
+                  Lembaran Mushaf · QS. {surat.namaLatin}
+                </span>
+                <span
+                  className="rounded-lg px-2.5 py-1 text-xs font-semibold"
                   style={{
-                    fontSize: `${arabicSize}px`,
+                    backgroundColor: "var(--bg-surface-muted)",
                     color: "var(--text-primary)",
                   }}
                 >
-                  {ayat.teksArab}
-                </p>
+                  Halaman {currentPage} dari {totalPages}
+                </span>
+              </div>
+            )}
 
-                {/* Transliterasi Latin */}
-                {showLatin && (
+            {/* Bismillah tampil di halaman 1 untuk selain Al-Fatihah (1) dan At-Taubah (9) */}
+            {surat.nomor !== 1 &&
+              surat.nomor !== 9 &&
+              (readingMode === "scroll" || currentPage === 1) && (
+                <div
+                  className="mb-4 rounded-xl border px-4 py-5 text-center"
+                  style={{
+                    backgroundColor: "var(--bg-surface-muted)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                >
                   <p
-                    className="mt-4 text-sm font-medium leading-relaxed sm:text-base"
-                    style={{ color: "var(--text-accent)" }}
+                    className="font-arabic text-2xl leading-loose sm:text-3xl"
+                    style={{ color: "var(--text-primary)" }}
                   >
-                    {ayat.teksLatin}
+                    بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
                   </p>
-                )}
+                  {showTranslation && (
+                    <p
+                      className="mt-1 text-xs sm:text-sm"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.
+                    </p>
+                  )}
+                </div>
+              )}
 
-                {/* Terjemahan Bahasa Indonesia */}
-                {showTranslation && (
-                  <p
-                    className="mt-2.5 text-sm leading-relaxed sm:text-base"
-                    style={{ color: "var(--text-secondary)" }}
+            {/* Daftar Ayat */}
+            <div className="space-y-4">
+              {visibleAyat.map((ayat) => {
+                const isActiveAudio =
+                  currentTrack?.suratNomor === surat.nomor &&
+                  currentTrack.ayatNomor === ayat.nomorAyat;
+                const isBookmarked = bookmarkedAyatSet.has(ayat.nomorAyat);
+                const isTafsirOpen = activeTafsirAyat === ayat.nomorAyat;
+
+                return (
+                  <article
+                    key={ayat.nomorAyat}
+                    id={`ayat-${ayat.nomorAyat}`}
+                    className="scroll-mt-24 rounded-xl border p-4 transition-colors sm:p-6"
+                    style={{
+                      backgroundColor: isActiveAudio
+                        ? "var(--highlight-bg)"
+                        : "var(--bg-surface)",
+                      borderColor: isActiveAudio
+                        ? "var(--highlight-border)"
+                        : "var(--border-subtle)",
+                    }}
                   >
-                    {ayat.teksIndonesia}
-                  </p>
-                )}
-              </article>
-            );
-          })}
+                    {/* Baris atas: Nomor ayat + Aksi cepat */}
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"
+                      style={{ borderColor: "var(--border-subtle)" }}
+                    >
+                      <span
+                        className="inline-flex h-9 min-w-[36px] items-center justify-center rounded-lg px-2.5 text-sm font-bold"
+                        style={{
+                          backgroundColor: isActiveAudio
+                            ? "var(--highlight-border)"
+                            : "var(--bg-surface-muted)",
+                          color: isActiveAudio
+                            ? "#FFFFFF"
+                            : "var(--text-accent)",
+                        }}
+                      >
+                        {surat.nomor}:{ayat.nomorAyat}
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isActiveAudio) {
+                              togglePlayPause();
+                            } else {
+                              playAyatQueue({
+                                suratNomor: surat.nomor,
+                                suratNama: surat.namaLatin,
+                                ayatList: surat.ayat,
+                                startAyatNomor: ayat.nomorAyat,
+                              });
+                            }
+                          }}
+                          aria-label={
+                            isActiveAudio && isPlaying
+                              ? `Jeda ayat ${ayat.nomorAyat}`
+                              : `Putar ayat ${ayat.nomorAyat}`
+                          }
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
+                          style={{
+                            borderColor: "var(--border-subtle)",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          {isActiveAudio && isPlaying ? (
+                            <PauseIcon className="h-3.5 w-3.5" />
+                          ) : (
+                            <PlayIcon className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {isActiveAudio && isPlaying ? "Jeda" : "Putar"}
+                          </span>
+                        </button>
+
+                        {tafsirMap.has(ayat.nomorAyat) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveTafsirAyat(
+                                isTafsirOpen ? null : ayat.nomorAyat
+                              )
+                            }
+                            aria-expanded={isTafsirOpen}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
+                            style={{
+                              backgroundColor: isTafsirOpen
+                                ? "var(--brand-primary)"
+                                : "transparent",
+                              borderColor: isTafsirOpen
+                                ? "var(--brand-primary)"
+                                : "var(--border-subtle)",
+                              color: isTafsirOpen
+                                ? "#FFFFFF"
+                                : "var(--text-primary)",
+                            }}
+                          >
+                            <BookOpenIcon className="h-3.5 w-3.5" />
+                            <span>Tafsir</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBookmark(ayat.nomorAyat)}
+                          aria-pressed={isBookmarked}
+                          aria-label={
+                            isBookmarked
+                              ? `Hapus simpan ayat ${ayat.nomorAyat}`
+                              : `Simpan ayat ${ayat.nomorAyat}`
+                          }
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
+                          style={{
+                            borderColor: isBookmarked
+                              ? "var(--highlight-border)"
+                              : "var(--border-subtle)",
+                            color: isBookmarked
+                              ? "var(--text-accent)"
+                              : "var(--text-primary)",
+                          }}
+                        >
+                          <BookmarkIcon
+                            filled={isBookmarked}
+                            className="h-3.5 w-3.5"
+                          />
+                          <span className="hidden sm:inline">
+                            {isBookmarked ? "Tersimpan" : "Simpan"}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleMarkLastRead(ayat.nomorAyat)}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
+                          style={{
+                            borderColor: "var(--border-subtle)",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          {savedLastReadAyat === ayat.nomorAyat ? (
+                            <>
+                              <CheckIcon className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Ditandai</span>
+                            </>
+                          ) : (
+                            <span>Tandai Baca</span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyAyat(ayat.nomorAyat)}
+                          aria-label={`Salin ayat ${ayat.nomorAyat}`}
+                          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition-colors"
+                          style={{
+                            borderColor: "var(--border-subtle)",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          {copiedAyat === ayat.nomorAyat ? (
+                            <CheckIcon className="h-4 w-4 text-emerald-600" />
+                          ) : (
+                            <CopyIcon className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Teks Arab */}
+                    <p
+                      className="font-arabic mt-5 text-right leading-[2.25]"
+                      style={{
+                        fontSize: `${arabicSize}px`,
+                        color: "var(--text-primary)",
+                      }}
+                    >
+                      {ayat.teksArab}
+                    </p>
+
+                    {/* Transliterasi Latin */}
+                    {showLatin && (
+                      <p
+                        className="mt-4 text-sm font-medium leading-relaxed sm:text-base"
+                        style={{ color: "var(--text-accent)" }}
+                      >
+                        {ayat.teksLatin}
+                      </p>
+                    )}
+
+                    {/* Terjemahan Bahasa Indonesia */}
+                    {showTranslation && (
+                      <p
+                        className="mt-2.5 text-sm leading-relaxed sm:text-base"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        {ayat.teksIndonesia}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Kontrol Buka Lembaran Sebelumnya / Berikutnya */}
+            {readingMode === "mushaf" && totalPages > 1 && (
+              <div
+                className="mt-6 flex items-center justify-between gap-3 border-t pt-4"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => goToPage(currentPage - 1, "prev")}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border px-4 py-2 text-sm font-semibold transition-transform active:scale-[0.98] disabled:opacity-40"
+                  style={{
+                    backgroundColor: "var(--bg-surface-muted)",
+                    borderColor: "var(--border-strong)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  Halaman Sebelumnya
+                </button>
+
+                <span
+                  className="hidden text-xs font-medium sm:inline"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Gunakan panah kiri/kanan untuk membalik halaman
+                </span>
+
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => goToPage(currentPage + 1, "next")}
+                  className="inline-flex min-h-[44px] items-center rounded-xl px-4 py-2 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
+                  style={{ backgroundColor: "var(--brand-primary)" }}
+                >
+                  Halaman Berikutnya
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* Navigasi Surat Sebelumnya & Berikutnya */}
           <nav
             aria-label="Navigasi antar surat"
-            className="grid grid-cols-1 gap-3 pt-4 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2"
           >
             {surat.suratSebelumnya ? (
               <Link
                 href={`/surat/${surat.suratSebelumnya.nomor}`}
-                className="flex min-h-[56px] flex-col justify-center rounded-xl border p-4 transition-colors hover:border-emerald-700"
+                className="flex min-h-[56px] flex-col justify-center rounded-xl border p-4 transition-all hover:-translate-y-0.5 hover:border-emerald-700"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
@@ -639,7 +876,8 @@ export function SurahReaderClient({
                   className="text-base font-bold"
                   style={{ color: "var(--text-primary)" }}
                 >
-                  {surat.suratSebelumnya.nomor}. {surat.suratSebelumnya.namaLatin}
+                  {surat.suratSebelumnya.nomor}.{" "}
+                  {surat.suratSebelumnya.namaLatin}
                 </span>
               </Link>
             ) : (
@@ -649,7 +887,7 @@ export function SurahReaderClient({
             {surat.suratSelanjutnya && (
               <Link
                 href={`/surat/${surat.suratSelanjutnya.nomor}`}
-                className="flex min-h-[56px] flex-col justify-center rounded-xl border p-4 text-left transition-colors hover:border-emerald-700 sm:text-right"
+                className="flex min-h-[56px] flex-col justify-center rounded-xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:border-emerald-700 sm:text-right"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
@@ -665,7 +903,8 @@ export function SurahReaderClient({
                   className="text-base font-bold"
                   style={{ color: "var(--text-primary)" }}
                 >
-                  {surat.suratSelanjutnya.nomor}. {surat.suratSelanjutnya.namaLatin}
+                  {surat.suratSelanjutnya.nomor}.{" "}
+                  {surat.suratSelanjutnya.namaLatin}
                 </span>
               </Link>
             )}
@@ -676,13 +915,16 @@ export function SurahReaderClient({
         {activeTafsirAyat !== null && (
           <aside
             aria-label="Panel tafsir ayat"
-            className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:rounded-2xl lg:border lg:p-5"
+            className="animate-fade-up hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:rounded-2xl lg:border lg:p-5"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-strong)",
             }}
           >
-            <div className="flex items-center justify-between gap-2 border-b pb-3" style={{ borderColor: "var(--border-subtle)" }}>
+            <div
+              className="flex items-center justify-between gap-2 border-b pb-3"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
               <div>
                 <p
                   className="text-xs font-semibold uppercase tracking-wider"
@@ -718,7 +960,10 @@ export function SurahReaderClient({
               {activeTafsirText || "Tafsir untuk ayat ini belum tersedia."}
             </div>
 
-            <div className="mt-5 flex items-center justify-between gap-2 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
+            <div
+              className="mt-5 flex items-center justify-between gap-2 border-t pt-4"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
               <button
                 type="button"
                 disabled={activeTafsirAyat <= 1}
@@ -764,14 +1009,17 @@ export function SurahReaderClient({
           onClick={() => setActiveTafsirAyat(null)}
         >
           <div
-            className="max-h-[82vh] w-full max-w-xl overflow-y-auto rounded-t-2xl border p-5 shadow-xl sm:rounded-2xl"
+            className="animate-fade-up max-h-[82vh] w-full max-w-xl overflow-y-auto rounded-t-2xl border p-5 shadow-xl sm:rounded-2xl"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-strong)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 border-b pb-3" style={{ borderColor: "var(--border-subtle)" }}>
+            <div
+              className="flex items-center justify-between gap-2 border-b pb-3"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
               <div>
                 <p
                   className="text-xs font-semibold uppercase tracking-wider"
@@ -808,7 +1056,10 @@ export function SurahReaderClient({
               {activeTafsirText || "Tafsir untuk ayat ini belum tersedia."}
             </div>
 
-            <div className="mt-5 flex items-center justify-between gap-2 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
+            <div
+              className="mt-5 flex items-center justify-between gap-2 border-t pt-4"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
               <button
                 type="button"
                 disabled={activeTafsirAyat <= 1}

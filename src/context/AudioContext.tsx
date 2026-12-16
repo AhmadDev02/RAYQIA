@@ -55,6 +55,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const queueRef = useRef<AudioTrack[]>([]);
   const queueIndexRef = useRef<number>(-1);
   const repeatRef = useRef<boolean>(false);
+  const qariRef = useRef(qari);
+  const pendingSeekRef = useRef<number | null>(null);
+  const pendingResumeRef = useRef<boolean>(false);
 
   const [currentTrack, setCurrentTrack] = useState<AudioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -68,50 +71,59 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     repeatRef.current = repeatCurrent;
   }, [repeatCurrent]);
 
-  const startTrack = useCallback(
-    (track: AudioTrack) => {
-      const audio = audioRef.current;
-      if (!audio) return;
+  useEffect(() => {
+    qariRef.current = qari;
+  }, [qari]);
 
-      const src = track.audioMap[qari] || track.audioMap["05"];
-      if (!src) {
-        setErrorMessage("Audio murottal belum tersedia untuk qari ini.");
-        return;
-      }
+  const startTrack = useCallback((track: AudioTrack) => {
+    const audio = audioRef.current;
+    if (!audio) return;
 
-      setErrorMessage(null);
-      setIsLoading(true);
-      setCurrentTrack(track);
-      audio.src = src;
-      audio.load();
-      audio
-        .play()
-        .then(() => {
-          setIsPlaying(true);
-          setIsLoading(false);
-        })
-        .catch(() => {
-          setIsPlaying(false);
-          setIsLoading(false);
-          setErrorMessage("Audio tidak dapat diputar. Periksa koneksi internet.");
-        });
-    },
-    [qari]
-  );
+    const activeQari = qariRef.current;
+    const src = track.audioMap[activeQari] || track.audioMap["05"];
+    if (!src) {
+      setErrorMessage("Audio murottal belum tersedia untuk qari ini.");
+      return;
+    }
 
-  // Perbarui sumber audio jika pengguna mengganti Qari saat track sedang aktif
+    pendingSeekRef.current = null;
+    pendingResumeRef.current = false;
+    setErrorMessage(null);
+    setIsLoading(true);
+    setCurrentTrack(track);
+    audio.src = src;
+    audio.load();
+    audio
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        setIsPlaying(false);
+        setIsLoading(false);
+        setErrorMessage("Audio tidak dapat diputar. Periksa koneksi internet.");
+      });
+  }, []);
+
+  // Perbarui sumber audio jika pengguna mengganti Qari saat track sedang aktif,
+  // lalu lanjutkan dari posisi detik terakhir yang sedang diputar.
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !currentTrack) return;
     const nextSrc = currentTrack.audioMap[qari] || currentTrack.audioMap["05"];
     if (!nextSrc || audio.src === nextSrc) return;
 
+    const savedTime = audio.currentTime || 0;
     const wasPlaying = !audio.paused;
+
+    pendingSeekRef.current = savedTime;
+    pendingResumeRef.current = wasPlaying;
+
+    setErrorMessage(null);
+    setIsLoading(true);
     audio.src = nextSrc;
     audio.load();
-    if (wasPlaying) {
-      audio.play().catch(() => setIsPlaying(false));
-    }
   }, [qari, currentTrack]);
 
   useEffect(() => {
@@ -120,10 +132,41 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     audioRef.current = audio;
 
     const handleTimeUpdate = () => setProgress(audio.currentTime || 0);
-    const handleLoadedMetadata = () => setDuration(audio.duration || 0);
+    const handleLoadedMetadata = () => {
+      const dur = audio.duration || 0;
+      setDuration(dur);
+
+      if (pendingSeekRef.current !== null) {
+        const target =
+          dur > 0
+            ? Math.min(pendingSeekRef.current, Math.max(0, dur - 0.25))
+            : pendingSeekRef.current;
+        pendingSeekRef.current = null;
+        if (target > 0) {
+          audio.currentTime = target;
+          setProgress(target);
+        }
+      }
+
+      if (pendingResumeRef.current) {
+        pendingResumeRef.current = false;
+        audio
+          .play()
+          .then(() => {
+            setIsPlaying(true);
+            setIsLoading(false);
+          })
+          .catch(() => {
+            setIsPlaying(false);
+            setIsLoading(false);
+          });
+      }
+    };
     const handleWaiting = () => setIsLoading(true);
     const handleCanPlay = () => setIsLoading(false);
     const handleError = () => {
+      pendingSeekRef.current = null;
+      pendingResumeRef.current = false;
       setIsPlaying(false);
       setIsLoading(false);
       setErrorMessage("Gagal memuat audio murottal.");

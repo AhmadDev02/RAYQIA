@@ -9,6 +9,7 @@ import {
   BookOpenIcon,
   BookmarkIcon,
   ClockIcon,
+  CompassIcon,
   HandsPrayIcon,
   SearchIcon,
 } from "./Icons";
@@ -70,56 +71,101 @@ export function HomeClient({ suratList, fetchError }: HomeClientProps) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      {/* Hero Banner bernuansa Emerald & Pola Geometris Logo */}
+      {/* Hero Banner bernuansa Mushaf Zamrud & Emas dengan animasi kilau halus */}
       <section
         aria-label="Ringkasan bacaan Al-Quran"
-        className="bg-islamic-motif relative overflow-hidden rounded-2xl p-6 text-white sm:p-8 lg:p-10"
+        className="animate-fade-up relative overflow-hidden rounded-3xl p-6 text-white sm:p-8 lg:p-10"
         style={{
           backgroundImage:
             "linear-gradient(135deg, var(--bg-hero-start) 0%, var(--bg-hero-end) 100%)",
         }}
       >
         <div className="bg-islamic-motif pointer-events-none absolute inset-0" />
+
+        {/* Tiga kilau bintang empat sudut yang menggemakan logo RAYQIA */}
+        <svg
+          viewBox="0 0 120 40"
+          className="animate-sparkle pointer-events-none absolute right-8 top-5 hidden h-9 w-28 sm:block"
+          aria-hidden="true"
+        >
+          <path
+            d="M22 4L24.5 11.5L32 14L24.5 16.5L22 24L19.5 16.5L12 14L19.5 11.5L22 4Z"
+            fill="#F4C453"
+            fillOpacity="0.85"
+          />
+          <path
+            d="M42 18L43.5 22L47.5 23.5L43.5 25L42 29L40.5 25L36.5 23.5L40.5 22L42 18Z"
+            fill="#F4C453"
+            fillOpacity="0.7"
+          />
+          <path
+            d="M96 8L98 14L104 16L98 18L96 24L94 18L88 16L94 14L96 8Z"
+            fill="#F4C453"
+            fillOpacity="0.85"
+          />
+        </svg>
+
         <div className="relative z-10 grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-center">
           <div className="space-y-4">
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-4">
               <img
                 src="/images/logo.jpg"
                 alt="Mushaf RAYQIA"
-                width={64}
-                height={64}
+                width={68}
+                height={68}
                 fetchPriority="high"
-                className="h-14 w-14 rounded-2xl border border-amber-300/40 object-cover sm:h-16 sm:w-16"
+                className="h-14 w-14 rounded-2xl border-2 border-amber-300/60 object-cover shadow-md sm:h-16 sm:w-16"
               />
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">
                   Al-Quran Digital Indonesia
                 </h1>
                 <p className="mt-1 text-sm text-emerald-100 sm:text-base">
-                  Baca mushaf, pelajari tafsir ayat, dengarkan murottal 6 qari,
-                  dan cek jadwal shalat dalam satu tempat.
+                  Baca mushaf dengan animasi buka lembaran, dengarkan murottal 6
+                  qari, pelajari tafsir, dan cek arah kiblat.
                 </p>
               </div>
             </div>
 
+            {/* Kutipan Ayat Pengingat */}
+            <Link
+              href="/surat/94"
+              className="block rounded-2xl border border-white/15 bg-emerald-950/35 p-4 transition-colors hover:bg-emerald-950/55"
+            >
+              <p className="font-arabic text-right text-xl leading-relaxed text-amber-300 sm:text-2xl">
+                فَاِنَّ مَعَ الْعُسْرِ يُسْرًا ۙ اِنَّ مَعَ الْعُسْرِ يُسْرًا
+              </p>
+              <p className="mt-1.5 text-xs text-emerald-50 sm:text-sm">
+                &ldquo;Sesungguhnya beserta kesulitan ada kemudahan.&rdquo; (QS.
+                Al-Insyirah: 5-6)
+              </p>
+            </Link>
+
             <div className="flex flex-wrap gap-2.5 pt-1">
               <Link
                 href="/doa"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/25"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-white/25 active:scale-[0.98]"
               >
                 <HandsPrayIcon className="h-4 w-4" />
                 <span>Doa Harian</span>
               </Link>
               <Link
                 href="/jadwal-shalat"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/25"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-white/25 active:scale-[0.98]"
               >
                 <ClockIcon className="h-4 w-4" />
                 <span>Jadwal Shalat</span>
               </Link>
               <Link
+                href="/kiblat"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-white/25 active:scale-[0.98]"
+              >
+                <CompassIcon className="h-4 w-4" />
+                <span>Arah Kiblat</span>
+              </Link>
+              <Link
                 href="/cari"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/25"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-white/25 active:scale-[0.98]"
               >
                 <SearchIcon className="h-4 w-4" />
                 <span>Cari Makna Ayat</span>
@@ -128,7 +174,7 @@ export function HomeClient({ suratList, fetchError }: HomeClientProps) {
           </div>
 
           {/* Kartu Terakhir Dibaca */}
-          <div className="rounded-xl border border-amber-300/35 bg-emerald-950/65 p-5">
+          <div className="rounded-2xl border border-amber-300/40 bg-emerald-950/65 p-5 shadow-md">
             <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
               Terakhir Dibaca
             </p>
@@ -149,7 +195,7 @@ export function HomeClient({ suratList, fetchError }: HomeClientProps) {
                 </div>
                 <Link
                   href={`/surat/${lastRead.suratNomor}#ayat-${lastRead.ayatNomor}`}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#F4C453] px-4 py-2.5 text-sm font-bold text-emerald-950 transition-colors hover:bg-amber-300"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#F4C453] px-4 py-2.5 text-sm font-bold text-emerald-950 transition-transform hover:bg-amber-300 active:scale-[0.98]"
                 >
                   <BookOpenIcon className="h-4 w-4" />
                   <span>Lanjut Baca</span>
@@ -158,18 +204,18 @@ export function HomeClient({ suratList, fetchError }: HomeClientProps) {
             ) : (
               <div className="mt-2 space-y-3">
                 <p className="text-lg font-bold text-white">
-                  Belum ada riwayat bacaan
+                  Mulai Membaca Mushaf
                 </p>
                 <p className="text-sm text-emerald-100">
-                  Buka surat mana saja lalu tandai ayat untuk menyimpannya di
-                  sini.
+                  Buka surat mana saja dalam mode lembaran mushaf lalu tandai
+                  ayat untuk menyimpannya di sini.
                 </p>
                 <Link
                   href="/surat/1"
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#F4C453] px-4 py-2.5 text-sm font-bold text-emerald-950 transition-colors hover:bg-amber-300"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#F4C453] px-4 py-2.5 text-sm font-bold text-emerald-950 transition-transform hover:bg-amber-300 active:scale-[0.98]"
                 >
                   <BookOpenIcon className="h-4 w-4" />
-                  <span>Mulai dari Al-Fatihah</span>
+                  <span>Buka Al-Fatihah</span>
                 </Link>
               </div>
             )}
@@ -179,7 +225,10 @@ export function HomeClient({ suratList, fetchError }: HomeClientProps) {
 
       {/* Pintasan Surat Populer */}
       {popularSurahs.length > 0 && (
-        <section aria-label="Surat yang sering dibaca" className="mt-7">
+        <section
+          aria-label="Surat yang sering dibaca"
+          className="animate-fade-up mt-7"
+        >
           <div className="flex items-center justify-between gap-2">
             <h2
               className="text-base font-bold sm:text-lg"
@@ -193,7 +242,7 @@ export function HomeClient({ suratList, fetchError }: HomeClientProps) {
               <Link
                 key={surat.nomor}
                 href={`/surat/${surat.nomor}`}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors hover:border-emerald-700"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-emerald-700"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
@@ -381,7 +430,7 @@ export function HomeClient({ suratList, fetchError }: HomeClientProps) {
                 <Link
                   key={surat.nomor}
                   href={`/surat/${surat.nomor}`}
-                  className="group flex min-w-0 items-center justify-between gap-3 rounded-xl border p-4 transition-colors hover:border-emerald-700"
+                  className="group flex min-w-0 items-center justify-between gap-3 rounded-xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-700 hover:shadow-sm"
                   style={{
                     backgroundColor: "var(--bg-surface)",
                     borderColor: "var(--border-subtle)",
@@ -389,7 +438,7 @@ export function HomeClient({ suratList, fetchError }: HomeClientProps) {
                 >
                   <div className="flex min-w-0 items-center gap-3.5">
                     <div
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-sm font-bold"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-sm font-bold transition-colors group-hover:border-emerald-700"
                       style={{
                         backgroundColor: "var(--bg-surface-muted)",
                         borderColor: "var(--border-subtle)",
