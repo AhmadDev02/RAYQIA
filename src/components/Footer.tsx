@@ -16,7 +16,7 @@ export function Footer() {
             alt="Logo RAYQIA"
             width={36}
             height={36}
-            className="h-9 w-9 rounded-lg object-cover border"
+            className="h-9 w-9 rounded-lg border object-cover"
             style={{ borderColor: "var(--border-subtle)" }}
           />
           <div>
@@ -32,7 +32,7 @@ export function Footer() {
                 href="https://github.com/AhmadDev02"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline font-semibold"
+                className="font-semibold underline"
                 style={{ color: "var(--text-primary)" }}
               >
                 Ahdev02
@@ -42,7 +42,7 @@ export function Footer() {
                 href="https://equran.id/apidev/v2"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline font-medium"
+                className="font-medium underline"
                 style={{ color: "var(--text-accent)" }}
               >
                 EQuran.id API v2
@@ -52,27 +52,26 @@ export function Footer() {
           </div>
         </div>
 
-        <nav
-          aria-label="Navigasi footer"
-          className="flex flex-wrap items-center gap-4 text-sm font-medium"
-          style={{ color: "var(--text-secondary)" }}
-        >
-          <Link href="/" className="py-1 hover:underline">
-            Daftar Surat
-          </Link>
-          <Link href="/doa" className="py-1 hover:underline">
-            Doa Harian
-          </Link>
-          <Link href="/jadwal-shalat" className="py-1 hover:underline">
-            Jadwal Shalat
-          </Link>
-          <Link href="/kiblat" className="py-1 hover:underline">
-            Arah Kiblat
-          </Link>
-          <Link href="/cari" className="py-1 hover:underline">
-            Pencarian Ayat
-          </Link>
-        </nav>
+        <div className="flex flex-col gap-2 lg:items-end">
+          <nav
+            aria-label="Informasi dan kebijakan"
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium sm:text-sm"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            <Link href="/kebijakan-privasi" className="py-1 hover:underline">
+              Kebijakan Privasi
+            </Link>
+            <Link href="/syarat-ketentuan" className="py-1 hover:underline">
+              Syarat & Ketentuan
+            </Link>
+            <Link href="/sumber-data" className="py-1 hover:underline">
+              Sumber Data
+            </Link>
+          </nav>
+          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            © {new Date().getFullYear()} RAYQIA oleh Ahdev02.
+          </p>
+        </div>
       </div>
     </footer>
   );
