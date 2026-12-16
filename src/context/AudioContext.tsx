@@ -352,16 +352,30 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setErrorMessage(null);
   }, []);
 
+  // Poll currentTime setiap 100ms saat audio berjalan agar highlight ayat responsif
+  // (event timeupdate bawaan browser hanya berjalan tiap ~250-350ms)
+  useEffect(() => {
+    if (!isPlaying) return;
+    const timer = window.setInterval(() => {
+      const audio = audioRef.current;
+      if (audio && !audio.paused) {
+        setProgress(audio.currentTime || 0);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [isPlaying]);
+
   const activeAyatNomor = (() => {
     if (currentTrack === null) return null;
     if (currentTrack.ayatNomor !== null) return currentTrack.ayatNomor;
     if (!currentTrack.jumlahAyat || duration <= 0) return 1;
 
-    // Pada rekaman surat penuh (selain Al-Fatihah & At-Taubah), biasanya ada bacaan Bismillah ~3.5 detik di awal
+    // Kompensasi ringan (+0.45s) agar sorotan ayat & perpindahan halaman
+    // bergerak bersamaan dengan suara Qari, bukan tertinggal di belakang.
     const hasBismillahIntro =
       currentTrack.suratNomor !== 1 && currentTrack.suratNomor !== 9;
-    const introOffset = hasBismillahIntro && duration > 12 ? 3.5 : 0;
-    const effectiveProgress = Math.max(0, progress - introOffset);
+    const introOffset = hasBismillahIntro && duration > 10 ? 1.8 : 0;
+    const effectiveProgress = Math.max(0, progress + 0.45 - introOffset);
     const effectiveDuration = Math.max(1, duration - introOffset);
     const ratio = Math.min(1, effectiveProgress / effectiveDuration);
 

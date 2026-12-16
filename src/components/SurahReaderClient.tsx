@@ -82,9 +82,11 @@ export function SurahReaderClient({
   const jumpToAyat = useCallback(
     (ayatNum: number) => {
       if (ayatNum < 1 || ayatNum > surat.ayat.length) return;
+      let switchedPage = false;
       if (readingMode === "mushaf") {
         const targetPage = Math.ceil(ayatNum / AYAT_PER_PAGE);
         if (targetPage !== currentPageRef.current) {
+          switchedPage = true;
           setFlipDirection(
             targetPage > currentPageRef.current ? "next" : "prev"
           );
@@ -96,7 +98,10 @@ export function SurahReaderClient({
       window.requestAnimationFrame(() => {
         const target = document.getElementById(`ayat-${ayatNum}`);
         if (target) {
-          target.scrollIntoView({ behavior: "smooth", block: "center" });
+          target.scrollIntoView({
+            behavior: switchedPage ? "auto" : "smooth",
+            block: "center",
+          });
         }
       });
     },
@@ -356,7 +361,7 @@ export function SurahReaderClient({
                     namaArab: surat.nama,
                     jumlahAyat: surat.jumlahAyat,
                     ayatWeights: surat.ayat.map(
-                      (a) => a.teksArab.replace(/\s+/g, "").length + 10
+                      (a) => a.teksArab.replace(/\s+/g, "").length + 4
                     ),
                     audioFull: surat.audioFull,
                   });
