@@ -18,6 +18,7 @@ export interface AudioTrack {
   suratNama: string;
   namaArab?: string;
   jumlahAyat?: number;
+  ayatWeights?: number[];
   ayatNomor: number | null; // null berarti putar penuh 1 surat
   label: string;
   teksArab?: string;
@@ -38,6 +39,7 @@ interface AudioContextValue {
     suratNama: string;
     namaArab?: string;
     jumlahAyat?: number;
+    ayatWeights?: number[];
     audioFull: AudioMap;
   }) => void;
   playAyatQueue: (params: {
@@ -231,12 +233,14 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       suratNama,
       namaArab,
       jumlahAyat,
+      ayatWeights,
       audioFull,
     }: {
       suratNomor: number;
       suratNama: string;
       namaArab?: string;
       jumlahAyat?: number;
+      ayatWeights?: number[];
       audioFull: AudioMap;
     }) => {
       const track: AudioTrack = {
@@ -244,6 +248,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         suratNama,
         namaArab,
         jumlahAyat,
+        ayatWeights,
         ayatNomor: null,
         label: `QS. ${suratNama} (Surat Penuh)`,
         audioMap: audioFull,
@@ -347,20 +352,41 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setErrorMessage(null);
   }, []);
 
-  const activeAyatNomor =
-    currentTrack === null
-      ? null
-      : currentTrack.ayatNomor !== null
-      ? currentTrack.ayatNomor
-      : currentTrack.jumlahAyat && duration > 0
-      ? Math.min(
-          currentTrack.jumlahAyat,
-          Math.max(
-            1,
-            Math.ceil((progress / duration) * currentTrack.jumlahAyat)
-          )
-        )
-      : 1;
+  const activeAyatNomor = (() => {
+    if (currentTrack === null) return null;
+    if (currentTrack.ayatNomor !== null) return currentTrack.ayatNomor;
+    if (!currentTrack.jumlahAyat || duration <= 0) return 1;
+
+    // Pada rekaman surat penuh (selain Al-Fatihah & At-Taubah), biasanya ada bacaan Bismillah ~3.5 detik di awal
+    const hasBismillahIntro =
+      currentTrack.suratNomor !== 1 && currentTrack.suratNomor !== 9;
+    const introOffset = hasBismillahIntro && duration > 12 ? 3.5 : 0;
+    const effectiveProgress = Math.max(0, progress - introOffset);
+    const effectiveDuration = Math.max(1, duration - introOffset);
+    const ratio = Math.min(1, effectiveProgress / effectiveDuration);
+
+    const weights = currentTrack.ayatWeights;
+    if (weights && weights.length === currentTrack.jumlahAyat) {
+      let totalWeight = 0;
+      for (let i = 0; i < weights.length; i++) {
+        totalWeight += weights[i];
+      }
+      const targetWeight = ratio * totalWeight;
+      let running = 0;
+      for (let i = 0; i < weights.length; i++) {
+        running += weights[i];
+        if (targetWeight <= running) {
+          return i + 1;
+        }
+      }
+      return currentTrack.jumlahAyat;
+    }
+
+    return Math.min(
+      currentTrack.jumlahAyat,
+      Math.max(1, Math.ceil(ratio * currentTrack.jumlahAyat))
+    );
+  })();
 
   // Sinkronkan estimasi ayat saat memutar surat penuh ke riwayat Terakhir Dibaca
   useEffect(() => {

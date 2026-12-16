@@ -93,12 +93,12 @@ export function SurahReaderClient({
         }
       }
 
-      window.setTimeout(() => {
+      window.requestAnimationFrame(() => {
         const target = document.getElementById(`ayat-${ayatNum}`);
         if (target) {
           target.scrollIntoView({ behavior: "smooth", block: "center" });
         }
-      }, 120);
+      });
     },
     [readingMode, surat.ayat.length]
   );
@@ -355,6 +355,9 @@ export function SurahReaderClient({
                     suratNama: surat.namaLatin,
                     namaArab: surat.nama,
                     jumlahAyat: surat.jumlahAyat,
+                    ayatWeights: surat.ayat.map(
+                      (a) => a.teksArab.replace(/\s+/g, "").length + 10
+                    ),
                     audioFull: surat.audioFull,
                   });
                 }
