@@ -1,6 +1,14 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export function Footer() {
+  const pathname = usePathname();
+  if (pathname === "/welcome") {
+    return null;
+  }
+
   return (
     <footer
       className="mt-16 border-t pb-28 md:pb-10"

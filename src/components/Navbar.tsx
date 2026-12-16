@@ -37,6 +37,10 @@ export function Navbar() {
   const pathname = usePathname();
   const { theme, setTheme } = usePreferences();
 
+  if (pathname === "/welcome") {
+    return null;
+  }
+
   const isActive = (href: string) => {
     if (href === "/") {
       return pathname === "/" || pathname.startsWith("/surat");

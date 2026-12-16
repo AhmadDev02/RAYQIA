@@ -27,7 +27,7 @@ export function WelcomeClient() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-10rem)] max-w-5xl items-center px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex min-h-screen max-w-5xl items-center justify-center px-4 py-8 sm:px-6 lg:px-8">
       <section
         aria-label="Halaman sambutan RAYQIA"
         className="animate-fade-up relative w-full overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-10 lg:p-12"
